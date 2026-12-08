@@ -231,11 +231,93 @@
         });
     }
 
+    function randInt(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
+    }
+
+    // Sinh ngẫu nhiên các phép tính (cộng/trừ/nhân/chia) phù hợp từng lớp,
+    // để mỗi lần vào học Toán có số liệu khác nhau, không lặp lại y nguyên.
+    function generateMathQuestion(grade) {
+        let a, b, op, answer, question;
+        if (grade <= 1) {
+            const ops = ['+', '-'];
+            op = ops[randInt(0, ops.length - 1)];
+            if (op === '+') {
+                a = randInt(0, 10);
+                b = randInt(0, 10 - a);
+                answer = a + b;
+            } else {
+                a = randInt(0, 10);
+                b = randInt(0, a);
+                answer = a - b;
+            }
+            question = `${a} ${op} ${b} bằng bao nhiêu?`;
+        } else {
+            const ops = ['+', '-', '×', ':'];
+            op = ops[randInt(0, ops.length - 1)];
+            if (op === '+') {
+                a = randInt(10, 85);
+                b = randInt(1, 99 - a);
+                answer = a + b;
+                question = `${a} + ${b} bằng bao nhiêu?`;
+            } else if (op === '-') {
+                a = randInt(10, 99);
+                b = randInt(0, a);
+                answer = a - b;
+                question = `${a} - ${b} bằng bao nhiêu?`;
+            } else if (op === '×') {
+                a = randInt(2, 9);
+                b = randInt(2, 9);
+                answer = a * b;
+                question = `${a} × ${b} bằng bao nhiêu?`;
+            } else {
+                b = randInt(2, 9);
+                answer = randInt(1, 9);
+                a = answer * b;
+                question = `${a} : ${b} bằng bao nhiêu?`;
+            }
+        }
+
+        const distractors = new Set();
+        let guard = 0;
+        while (distractors.size < 3 && guard < 100) {
+            guard++;
+            const delta = randInt(-5, 5);
+            const candidate = answer + delta;
+            if (delta !== 0 && candidate >= 0 && candidate !== answer) {
+                distractors.add(candidate);
+            }
+        }
+        // Phòng trường hợp hiếm không đủ 3 số nhiễu khác nhau
+        let filler = answer + 7;
+        while (distractors.size < 3) {
+            if (filler !== answer && filler >= 0) distractors.add(filler);
+            filler++;
+        }
+
+        const options = shuffleArray([answer, ...distractors]).map(String);
+        const correctAnswer = options.indexOf(String(answer));
+
+        return {
+            id: `math-${grade}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            grade,
+            subject: "Toán",
+            question,
+            options,
+            correctAnswer
+        };
+    }
+
     function startSubject(name) {
-        const base = gradeQuestions.filter(q => q.subject === name);
-        // Xáo trộn thứ tự câu hỏi và thứ tự đáp án mỗi lần vào học,
-        // để không học vẹt theo vị trí câu/đáp án cũ.
-        questions = shuffleArray(base).map(shuffleQuestionOptions);
+        if (name === "Toán") {
+            // Toán: sinh 30 phép tính ngẫu nhiên mới mỗi lần vào học
+            questions = Array.from({ length: 30 }, () => generateMathQuestion(currentGrade));
+        } else {
+            const base = gradeQuestions.filter(q => q.subject === name);
+            // Xáo trộn thứ tự câu hỏi và thứ tự đáp án mỗi lần vào học,
+            // để không học vẹt theo vị trí câu/đáp án cũ.
+            questions = shuffleArray(base).map(shuffleQuestionOptions);
+        }
         currentIndex = 0;
         score = 0;
         scoreEl.textContent = '0';
