@@ -213,8 +213,29 @@
         });
     }
 
+    function shuffleArray(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function shuffleQuestionOptions(q) {
+        const correctText = q.options[q.correctAnswer];
+        const newOptions = shuffleArray(q.options);
+        return Object.assign({}, q, {
+            options: newOptions,
+            correctAnswer: newOptions.indexOf(correctText)
+        });
+    }
+
     function startSubject(name) {
-        questions = gradeQuestions.filter(q => q.subject === name);
+        const base = gradeQuestions.filter(q => q.subject === name);
+        // Xáo trộn thứ tự câu hỏi và thứ tự đáp án mỗi lần vào học,
+        // để không học vẹt theo vị trí câu/đáp án cũ.
+        questions = shuffleArray(base).map(shuffleQuestionOptions);
         currentIndex = 0;
         score = 0;
         scoreEl.textContent = '0';
@@ -257,7 +278,7 @@
         selectedAnswer = idx;
     }
 
-    async function checkAnswer() {
+    function checkAnswer() {
         if (selectedAnswer === null) {
             alert("Vui lòng chọn một đáp án trước nhé! 👆");
             return;
@@ -265,43 +286,34 @@
 
         checkBtn.disabled = true;
 
-        try {
-            const res = await fetch(`${API_URL}/check-answer`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    questionId: questions[currentIndex].id,
-                    selectedIndex: selectedAnswer
-                })
-            });
-            const result = await res.json();
+        // Chấm điểm ngay tại trình duyệt dựa trên đáp án đã được xáo trộn
+        // của câu hỏi hiện tại (không gọi API chấm điểm trên server nữa,
+        // vì server không biết thứ tự đáp án đã bị xáo ở máy người dùng).
+        const q = questions[currentIndex];
+        const isCorrect = selectedAnswer === q.correctAnswer;
 
-            checked = true;
-            const optionBtns = document.querySelectorAll('.option-btn');
-            optionBtns.forEach(b => b.disabled = true);
+        checked = true;
+        const optionBtns = document.querySelectorAll('.option-btn');
+        optionBtns.forEach(b => b.disabled = true);
 
-            if (result.isCorrect) {
-                optionBtns[selectedAnswer].classList.add('correct');
-                resultEl.className = 'result-box correct show';
-                resultEl.textContent = result.message;
-                score++;
-                scoreEl.textContent = score;
-            } else {
-                optionBtns[selectedAnswer].classList.add('wrong');
-                optionBtns[result.correctAnswer].classList.add('correct');
-                resultEl.className = 'result-box wrong show';
-                resultEl.textContent = result.message;
-            }
+        if (isCorrect) {
+            optionBtns[selectedAnswer].classList.add('correct');
+            resultEl.className = 'result-box correct show';
+            resultEl.textContent = "🎉 Tuyệt vời! Đúng rồi!";
+            score++;
+            scoreEl.textContent = score;
+        } else {
+            optionBtns[selectedAnswer].classList.add('wrong');
+            optionBtns[q.correctAnswer].classList.add('correct');
+            resultEl.className = 'result-box wrong show';
+            resultEl.textContent = "😕 Cố gắng nhé, đáp án đúng ở trên!";
+        }
 
-            doneEl.textContent = currentIndex + 1;
-            nextBtn.style.display = currentIndex < questions.length - 1 ? 'block' : 'none';
-            if (currentIndex === questions.length - 1) {
-                nextBtn.style.display = 'block';
-                nextBtn.textContent = `🎉 Hoàn thành! ${score}/${questions.length} điểm`;
-            }
-        } catch (err) {
-            alert("Lỗi kết nối đến máy chủ!");
-            console.error(err);
+        doneEl.textContent = currentIndex + 1;
+        nextBtn.style.display = currentIndex < questions.length - 1 ? 'block' : 'none';
+        if (currentIndex === questions.length - 1) {
+            nextBtn.style.display = 'block';
+            nextBtn.textContent = `🎉 Hoàn thành! ${score}/${questions.length} điểm`;
         }
     }
 
