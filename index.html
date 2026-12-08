@@ -267,13 +267,20 @@
         gradeSelectEl.style.display = 'none';
         subjectSelectEl.style.display = 'block';
 
+        // "Toán" sinh ngẫu nhiên (không giới hạn) nên luôn hiển thị cho mọi lớp,
+        // kể cả khi backend chưa có câu Toán tĩnh nào cho lớp đó.
         const subjects = [...new Set(gradeQuestions.map(q => q.subject))];
+        if (!subjects.includes("Toán")) subjects.unshift("Toán"); else {
+            subjects.splice(subjects.indexOf("Toán"), 1);
+            subjects.unshift("Toán");
+        }
         subjectGridEl.innerHTML = '';
         subjects.forEach(name => {
-            const count = gradeQuestions.filter(q => q.subject === name).length;
+            const isMath = name === "Toán";
+            const countLabel = isMath ? "Không giới hạn" : `${gradeQuestions.filter(q => q.subject === name).length} câu`;
             const btn = document.createElement('button');
             btn.className = 'subject-btn';
-            btn.innerHTML = `<span class="emoji">${SUBJECT_EMOJI[name] || '📚'}</span>${name}<span class="count">${count} câu</span>`;
+            btn.innerHTML = `<span class="emoji">${SUBJECT_EMOJI[name] || '📚'}</span>${name}<span class="count">${countLabel}</span>`;
             btn.onclick = () => startSubject(name);
             subjectGridEl.appendChild(btn);
         });
