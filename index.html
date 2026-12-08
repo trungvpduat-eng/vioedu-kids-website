@@ -126,7 +126,8 @@
         "Toán": "🔢",
         "Tiếng Việt": "📖",
         "Tiếng Anh": "🔤",
-        "Thế giới xung quanh": "🌎"
+        "Thế giới xung quanh": "🌎",
+        "Tiếng Trung": "🀄"
     };
 
     const GRADE_LABEL = {
@@ -134,7 +135,10 @@
         2: "Lớp 2",
         3: "Lớp 3",
         4: "Lớp 4",
-        5: "Lớp 5"
+        5: "Lớp 5",
+        101: "HSK 1",
+        102: "HSK 2",
+        103: "HSK 3"
     };
 
     // ==================== 🔊 ĐỌC TO (TEXT-TO-SPEECH) ====================
@@ -195,8 +199,108 @@
         ]
     };
 
-    function generateListeningQuestion(grade) {
-        const bank = EN_LISTEN_WORDS[grade] || EN_LISTEN_WORDS[2];
+    const ZH_LISTEN_WORDS = {
+            101: [
+                ["你好","xin chào"],
+                ["谢谢","cảm ơn"],
+                ["再见","tạm biệt"],
+                ["对不起","xin lỗi"],
+                ["没关系","không sao"],
+                ["爸爸","bố"],
+                ["妈妈","mẹ"],
+                ["儿子","con trai"],
+                ["女儿","con gái"],
+                ["老师","giáo viên"],
+                ["学生","học sinh"],
+                ["朋友","bạn bè"],
+                ["中国","Trung Quốc"],
+                ["北京","Bắc Kinh"],
+                ["学校","trường học"],
+                ["医院","bệnh viện"],
+                ["猫","con mèo"],
+                ["狗","con chó"],
+                ["苹果","quả táo"],
+                ["米饭","cơm"],
+                ["水","nước"],
+                ["茶","trà"],
+                ["吃","ăn"],
+                ["喝","uống"],
+                ["看","xem, nhìn"],
+                ["说","nói"],
+                ["一","số một"],
+                ["二","số hai"],
+                ["今天","hôm nay"],
+                ["明天","ngày mai"],
+            ],
+            102: [
+                ["高兴","vui vẻ"],
+                ["漂亮","xinh đẹp"],
+                ["聪明","thông minh"],
+                ["认识","quen biết"],
+                ["知道","biết"],
+                ["觉得","cảm thấy"],
+                ["希望","hy vọng"],
+                ["开始","bắt đầu"],
+                ["完成","hoàn thành"],
+                ["工作","công việc"],
+                ["学习","học tập"],
+                ["休息","nghỉ ngơi"],
+                ["运动","vận động, thể thao"],
+                ["游泳","bơi lội"],
+                ["唱歌","hát"],
+                ["跳舞","nhảy múa"],
+                ["旅游","du lịch"],
+                ["飞机","máy bay"],
+                ["火车","tàu hỏa"],
+                ["出租车","taxi"],
+                ["商店","cửa hàng"],
+                ["银行","ngân hàng"],
+                ["现在","bây giờ"],
+                ["以后","sau này"],
+                ["已经","đã"],
+                ["一起","cùng nhau"],
+                ["非常","rất, vô cùng"],
+                ["但是","nhưng"],
+                ["因为","bởi vì"],
+                ["所以","cho nên"],
+            ],
+            103: [
+                ["经验","kinh nghiệm"],
+                ["环境","môi trường"],
+                ["社会","xã hội"],
+                ["文化","văn hóa"],
+                ["历史","lịch sử"],
+                ["国家","quốc gia"],
+                ["城市","thành phố"],
+                ["决定","quyết định"],
+                ["解决","giải quyết"],
+                ["影响","ảnh hưởng"],
+                ["需要","cần"],
+                ["必须","phải, bắt buộc"],
+                ["虽然","mặc dù"],
+                ["除了","ngoài ra, trừ"],
+                ["而且","hơn nữa"],
+                ["突然","đột nhiên"],
+                ["终于","cuối cùng"],
+                ["一边","vừa (làm gì đó)"],
+                ["结果","kết quả"],
+                ["原因","nguyên nhân"],
+                ["方法","phương pháp"],
+                ["成功","thành công"],
+                ["失败","thất bại"],
+                ["努力","nỗ lực, cố gắng"],
+                ["坚持","kiên trì"],
+                ["态度","thái độ"],
+                ["习惯","thói quen"],
+                ["适应","thích nghi"],
+                ["压力","áp lực"],
+                ["机会","cơ hội"],
+            ],
+        };
+
+    function generateListeningQuestion(grade, subject) {
+        const isZh = subject === "Tiếng Trung";
+        const bank = isZh ? (ZH_LISTEN_WORDS[grade] || ZH_LISTEN_WORDS[101]) : (EN_LISTEN_WORDS[grade] || EN_LISTEN_WORDS[2]);
         const idx = randInt(0, bank.length - 1);
         const [word, meaning] = bank[idx];
         const wrongPool = bank.filter((_, i) => i !== idx).map(x => x[1]);
@@ -206,7 +310,7 @@
         return {
             id: `listen-${grade}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             grade,
-            subject: "Tiếng Anh",
+            subject: isZh ? "Tiếng Trung" : "Tiếng Anh",
             question: "🔊 Nghe và chọn nghĩa đúng của từ con vừa nghe nhé!",
             listenText: word,
             options,
@@ -285,12 +389,15 @@
         gradeSelectEl.style.display = 'none';
         subjectSelectEl.style.display = 'block';
 
-        // "Toán" sinh ngẫu nhiên (không giới hạn) nên luôn hiển thị cho mọi lớp,
+        // "Toán" sinh ngẫu nhiên (không giới hạn) nên luôn hiển thị cho mọi lớp 1-5,
         // kể cả khi backend chưa có câu Toán tĩnh nào cho lớp đó.
+        // Các mức Tiếng Trung (HSK, grade >= 101) không có môn Toán.
         const subjects = [...new Set(gradeQuestions.map(q => q.subject))];
-        if (!subjects.includes("Toán")) subjects.unshift("Toán"); else {
-            subjects.splice(subjects.indexOf("Toán"), 1);
-            subjects.unshift("Toán");
+        if (currentGrade < 100) {
+            if (!subjects.includes("Toán")) subjects.unshift("Toán"); else {
+                subjects.splice(subjects.indexOf("Toán"), 1);
+                subjects.unshift("Toán");
+            }
         }
         subjectGridEl.innerHTML = '';
         subjects.forEach(name => {
@@ -599,11 +706,11 @@
         if (name === "Toán") {
             // Toán: sinh 30 bài ngẫu nhiên mới mỗi lần vào học, trộn nhiều dạng bài
             questions = Array.from({ length: 30 }, () => generateMathQuestion(currentGrade));
-        } else if (name === "Tiếng Anh") {
-            // Tiếng Anh: 20 câu xáo trộn từ ngân hàng câu hỏi + 10 câu nghe (nghe-chọn nghĩa) sinh mới mỗi lần
+        } else if (name === "Tiếng Anh" || name === "Tiếng Trung") {
+            // Tiếng Anh / Tiếng Trung: 20 câu xáo trộn từ ngân hàng câu hỏi + 10 câu nghe (nghe-chọn nghĩa) sinh mới mỗi lần
             const base = gradeQuestions.filter(q => q.subject === name);
             const staticPart = shuffleArray(base).slice(0, 20).map(shuffleQuestionOptions);
-            const listenPart = Array.from({ length: 10 }, () => generateListeningQuestion(currentGrade));
+            const listenPart = Array.from({ length: 10 }, () => generateListeningQuestion(currentGrade, name));
             questions = shuffleArray([...staticPart, ...listenPart]);
         } else {
             const base = gradeQuestions.filter(q => q.subject === name);
@@ -637,10 +744,11 @@
         prevBtn.style.visibility = currentIndex > 0 ? 'visible' : 'hidden';
         updateProgress();
 
-        if (q.subject === "Tiếng Anh") {
+        if (q.subject === "Tiếng Anh" || q.subject === "Tiếng Trung") {
             listenBtn.style.display = 'inline-block';
             const textToSpeak = q.listenText || q.question.replace(/^[🔊\s]+/, '');
-            listenBtn.onclick = () => speak(textToSpeak, 'en-US');
+            const lang = q.subject === "Tiếng Trung" ? 'zh-CN' : 'en-US';
+            listenBtn.onclick = () => speak(textToSpeak, lang);
         } else {
             listenBtn.style.display = 'none';
             listenBtn.onclick = null;
