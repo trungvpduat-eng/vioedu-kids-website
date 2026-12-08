@@ -59,6 +59,11 @@
         .grade-btn:hover { transform: translateY(-3px); border-color: #4338ca; }
         .grade-btn .emoji { display: block; font-size: 2.2rem; margin-bottom: 8px; }
         .grade-btn .count { display: block; font-size: 0.85rem; font-weight: normal; margin-top: 4px; opacity: 0.9; }
+
+        .listen-btn { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 12px; padding: 10px 18px; font-size: 1rem; font-weight: bold; color: #92400e; cursor: pointer; margin-bottom: 18px; }
+        .listen-btn:hover { background: #fde68a; }
+        .listen-btn:active { transform: scale(0.97); }
+        .option-speak-btn { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-right: 8px; vertical-align: middle; }
     </style>
 </head>
 <body>
@@ -96,6 +101,7 @@
 
             <span id="subject" class="subject-tag"></span>
             <h2 id="question-text" class="question-text"></h2>
+            <button id="listen-btn" class="listen-btn" style="display:none;">🔊 Nghe câu hỏi</button>
 
             <div id="options" class="options"></div>
 
@@ -131,6 +137,55 @@
         5: "Lớp 5"
     };
 
+    // ==================== 🔊 ĐỌC TO (TEXT-TO-SPEECH) ====================
+    function speak(text, lang) {
+        if (!('speechSynthesis' in window) || !text) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang || 'en-US';
+        u.rate = 0.85;
+        window.speechSynthesis.speak(u);
+    }
+
+    // ==================== 📚 NGÂN HÀNG TỪ VỰNG NGHE (TIẾNG ANH) ====================
+    const EN_LISTEN_WORDS = {
+        1: [
+            ["cat", "con mèo"], ["dog", "con chó"], ["fish", "con cá"], ["bird", "con chim"],
+            ["apple", "quả táo"], ["banana", "quả chuối"], ["red", "màu đỏ"], ["blue", "màu xanh dương"],
+            ["green", "màu xanh lá"], ["yellow", "màu vàng"], ["mother", "mẹ"], ["father", "bố"],
+            ["table", "cái bàn"], ["chair", "cái ghế"], ["book", "quyển sách"], ["pen", "cây bút"],
+            ["big", "to lớn"], ["small", "nhỏ"], ["hello", "xin chào"], ["goodbye", "tạm biệt"],
+            ["sorry", "xin lỗi"], ["one", "số một"], ["three", "số ba"], ["five", "số năm"], ["ten", "số mười"]
+        ],
+        2: [
+            ["Monday", "Thứ Hai"], ["Sunday", "Chủ Nhật"], ["grandfather", "ông"], ["grandmother", "bà"],
+            ["sister", "chị hoặc em gái"], ["brother", "anh hoặc em trai"], ["today", "hôm nay"],
+            ["tomorrow", "ngày mai"], ["yesterday", "hôm qua"], ["hot", "nóng"], ["cold", "lạnh"],
+            ["fast", "nhanh"], ["slow", "chậm"], ["happy", "vui"], ["sad", "buồn"],
+            ["elephant", "con voi"], ["tiger", "con hổ"], ["monkey", "con khỉ"],
+            ["school", "trường học"], ["house", "nhà"], ["run", "chạy"], ["jump", "nhảy"]
+        ]
+    };
+
+    function generateListeningQuestion(grade) {
+        const bank = EN_LISTEN_WORDS[grade] || EN_LISTEN_WORDS[2];
+        const idx = randInt(0, bank.length - 1);
+        const [word, meaning] = bank[idx];
+        const wrongPool = bank.filter((_, i) => i !== idx).map(x => x[1]);
+        const wrong = shuffleArray(wrongPool).slice(0, 3);
+        const options = shuffleArray([meaning, ...wrong]);
+        const correctAnswer = options.indexOf(meaning);
+        return {
+            id: `listen-${grade}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            grade,
+            subject: "Tiếng Anh",
+            question: "🔊 Nghe và chọn nghĩa đúng của từ con vừa nghe nhé!",
+            listenText: word,
+            options,
+            correctAnswer
+        };
+    }
+
     let allQuestions = [];
     let gradeQuestions = [];
     let questions = [];
@@ -150,6 +205,7 @@
     const backBtn = document.getElementById('back-btn');
     const subjectEl = document.getElementById('subject');
     const questionEl = document.getElementById('question-text');
+    const listenBtn = document.getElementById('listen-btn');
     const optionsEl = document.getElementById('options');
     const checkBtn = document.getElementById('check-btn');
     const resultEl = document.getElementById('result-box');
@@ -237,67 +293,102 @@
 
     // Sinh ngẫu nhiên các phép tính (cộng/trừ/nhân/chia) phù hợp từng lớp,
     // để mỗi lần vào học Toán có số liệu khác nhau, không lặp lại y nguyên.
-    function generateMathQuestion(grade) {
-        let a, b, op, answer, question;
-        if (grade <= 1) {
-            const ops = ['+', '-'];
-            op = ops[randInt(0, ops.length - 1)];
-            if (op === '+') {
-                a = randInt(0, 10);
-                b = randInt(0, 10 - a);
-                answer = a + b;
-            } else {
-                a = randInt(0, 10);
-                b = randInt(0, a);
-                answer = a - b;
-            }
-            question = `${a} ${op} ${b} bằng bao nhiêu?`;
-        } else {
-            const ops = ['+', '-', '×', ':'];
-            op = ops[randInt(0, ops.length - 1)];
-            if (op === '+') {
-                a = randInt(10, 85);
-                b = randInt(1, 99 - a);
-                answer = a + b;
-                question = `${a} + ${b} bằng bao nhiêu?`;
-            } else if (op === '-') {
-                a = randInt(10, 99);
-                b = randInt(0, a);
-                answer = a - b;
-                question = `${a} - ${b} bằng bao nhiêu?`;
-            } else if (op === '×') {
-                a = randInt(2, 9);
-                b = randInt(2, 9);
-                answer = a * b;
-                question = `${a} × ${b} bằng bao nhiêu?`;
-            } else {
-                b = randInt(2, 9);
-                answer = randInt(1, 9);
-                a = answer * b;
-                question = `${a} : ${b} bằng bao nhiêu?`;
-            }
-        }
-
+    function numericDistractors(answer, spread) {
         const distractors = new Set();
         let guard = 0;
-        while (distractors.size < 3 && guard < 100) {
+        while (distractors.size < 3 && guard < 200) {
             guard++;
-            const delta = randInt(-5, 5);
+            const delta = randInt(-spread, spread);
             const candidate = answer + delta;
             if (delta !== 0 && candidate >= 0 && candidate !== answer) {
                 distractors.add(candidate);
             }
         }
-        // Phòng trường hợp hiếm không đủ 3 số nhiễu khác nhau
-        let filler = answer + 7;
+        let filler = answer + spread + 2;
         while (distractors.size < 3) {
             if (filler !== answer && filler >= 0) distractors.add(filler);
             filler++;
         }
+        return [...distractors];
+    }
 
-        const options = shuffleArray([answer, ...distractors]).map(String);
+    function buildOptions(answer, distractorValues) {
+        const options = shuffleArray([answer, ...distractorValues]).map(String);
         const correctAnswer = options.indexOf(String(answer));
+        return { options, correctAnswer };
+    }
 
+    // Dạng 1: phép tính cộng/trừ/nhân/chia
+    function genArithmetic(grade) {
+        let a, b, op, answer, question;
+        if (grade <= 1) {
+            op = ['+', '-'][randInt(0, 1)];
+            if (op === '+') { a = randInt(0, 10); b = randInt(0, 10 - a); answer = a + b; }
+            else { a = randInt(0, 10); b = randInt(0, a); answer = a - b; }
+            question = `${a} ${op} ${b} bằng bao nhiêu?`;
+        } else {
+            op = ['+', '-', '×', ':'][randInt(0, 3)];
+            if (op === '+') { a = randInt(10, 85); b = randInt(1, 99 - a); answer = a + b; question = `${a} + ${b} bằng bao nhiêu?`; }
+            else if (op === '-') { a = randInt(10, 99); b = randInt(0, a); answer = a - b; question = `${a} - ${b} bằng bao nhiêu?`; }
+            else if (op === '×') { a = randInt(2, 9); b = randInt(2, 9); answer = a * b; question = `${a} × ${b} bằng bao nhiêu?`; }
+            else { b = randInt(2, 9); answer = randInt(1, 9); a = answer * b; question = `${a} : ${b} bằng bao nhiêu?`; }
+        }
+        return { question, answer, distractorValues: numericDistractors(answer, 5) };
+    }
+
+    // Dạng 2: so sánh lớn hơn / bé hơn
+    function genCompare(grade) {
+        const max = grade <= 1 ? 10 : 99;
+        let x = randInt(0, max), y = randInt(0, max);
+        while (y === x) y = randInt(0, max);
+        const askBigger = Math.random() < 0.5;
+        const answer = askBigger ? Math.max(x, y) : Math.min(x, y);
+        const other = askBigger ? Math.min(x, y) : Math.max(x, y);
+        const question = `Số nào ${askBigger ? 'lớn hơn' : 'bé hơn'}: ${x} hay ${y}?`;
+        const distractorValues = new Set([other]);
+        let guard = 0;
+        while (distractorValues.size < 3 && guard < 200) {
+            guard++;
+            const candidate = randInt(0, max);
+            if (candidate !== answer) distractorValues.add(candidate);
+        }
+        return { question, answer, distractorValues: [...distractorValues].slice(0, 3) };
+    }
+
+    // Dạng 3: số liền trước / liền sau (chủ yếu Lớp 1)
+    function genNeighbor(grade) {
+        const max = grade <= 1 ? 9 : 98;
+        const n = randInt(1, max);
+        const after = Math.random() < 0.5;
+        const answer = after ? n + 1 : n - 1;
+        const question = `Số liền ${after ? 'sau' : 'trước'} số ${n} là số nào?`;
+        return { question, answer, distractorValues: numericDistractors(answer, 3) };
+    }
+
+    // Dạng 4: điền số còn thiếu trong phép cộng
+    function genMissingOperand(grade) {
+        let a, missing, c, question;
+        if (grade <= 1) {
+            a = randInt(0, 10);
+            missing = randInt(0, 10 - a);
+            c = a + missing;
+            question = `${a} + ? = ${c}. Số còn thiếu là số nào?`;
+        } else {
+            a = randInt(10, 80);
+            missing = randInt(1, 99 - a);
+            c = a + missing;
+            question = `${a} + ? = ${c}. Số còn thiếu là số nào?`;
+        }
+        return { question, answer: missing, distractorValues: numericDistractors(missing, grade <= 1 ? 3 : 5) };
+    }
+
+    function generateMathQuestion(grade) {
+        const generators = grade <= 1
+            ? [genArithmetic, genArithmetic, genCompare, genNeighbor, genMissingOperand]
+            : [genArithmetic, genArithmetic, genCompare, genMissingOperand];
+        const gen = generators[randInt(0, generators.length - 1)];
+        const { question, answer, distractorValues } = gen(grade);
+        const { options, correctAnswer } = buildOptions(answer, distractorValues);
         return {
             id: `math-${grade}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             grade,
@@ -310,8 +401,14 @@
 
     function startSubject(name) {
         if (name === "Toán") {
-            // Toán: sinh 30 phép tính ngẫu nhiên mới mỗi lần vào học
+            // Toán: sinh 30 bài ngẫu nhiên mới mỗi lần vào học, trộn nhiều dạng bài
             questions = Array.from({ length: 30 }, () => generateMathQuestion(currentGrade));
+        } else if (name === "Tiếng Anh") {
+            // Tiếng Anh: 20 câu xáo trộn từ ngân hàng câu hỏi + 10 câu nghe (nghe-chọn nghĩa) sinh mới mỗi lần
+            const base = gradeQuestions.filter(q => q.subject === name);
+            const staticPart = shuffleArray(base).slice(0, 20).map(shuffleQuestionOptions);
+            const listenPart = Array.from({ length: 10 }, () => generateListeningQuestion(currentGrade));
+            questions = shuffleArray([...staticPart, ...listenPart]);
         } else {
             const base = gradeQuestions.filter(q => q.subject === name);
             // Xáo trộn thứ tự câu hỏi và thứ tự đáp án mỗi lần vào học,
@@ -344,10 +441,31 @@
         prevBtn.style.visibility = currentIndex > 0 ? 'visible' : 'hidden';
         updateProgress();
 
+        if (q.subject === "Tiếng Anh") {
+            listenBtn.style.display = 'inline-block';
+            const textToSpeak = q.listenText || q.question.replace(/^[🔊\s]+/, '');
+            listenBtn.onclick = () => speak(textToSpeak, 'en-US');
+        } else {
+            listenBtn.style.display = 'none';
+            listenBtn.onclick = null;
+        }
+
+        const isEnglishWordOptions = q.subject === "Tiếng Anh" && !q.listenText;
+
         q.options.forEach((opt, idx) => {
             const btn = document.createElement('button');
             btn.className = 'option-btn';
-            btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
+            if (isEnglishWordOptions) {
+                const speakIcon = document.createElement('span');
+                speakIcon.className = 'option-speak-btn';
+                speakIcon.textContent = '🔊';
+                speakIcon.title = 'Nghe phát âm';
+                speakIcon.onclick = (e) => { e.stopPropagation(); speak(opt, 'en-US'); };
+                btn.appendChild(speakIcon);
+            }
+            const label = document.createElement('span');
+            label.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
+            btn.appendChild(label);
             btn.onclick = () => selectOption(idx, btn);
             optionsEl.appendChild(btn);
         });
