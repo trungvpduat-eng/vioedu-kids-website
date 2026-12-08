@@ -174,6 +174,15 @@
             ["draw", "vẽ"], ["strong", "khỏe mạnh"], ["friendly", "thân thiện"],
             ["season", "mùa"], ["weekend", "cuối tuần"], ["holiday", "ngày nghỉ lễ"],
             ["spring", "mùa xuân"], ["summer", "mùa hè"]
+        ],
+        4: [
+            ["hospital", "bệnh viện"], ["supermarket", "siêu thị"], ["airport", "sân bay"],
+            ["post office", "bưu điện"], ["bank", "ngân hàng"], ["vegetable", "rau củ"],
+            ["fruit", "trái cây"], ["delicious", "ngon"], ["healthy", "khỏe mạnh"],
+            ["exercise", "tập thể dục"], ["homework", "bài tập về nhà"], ["subject", "môn học"],
+            ["science", "khoa học"], ["history", "lịch sử"], ["favorite", "yêu thích nhất"],
+            ["busy", "bận rộn"], ["always", "luôn luôn"], ["never", "không bao giờ"],
+            ["usually", "thường xuyên"], ["free time", "thời gian rảnh"]
         ]
     };
 
@@ -349,20 +358,27 @@
             else if (op === '-') { a = randInt(10, 99); b = randInt(0, a); answer = a - b; question = `${a} - ${b} bằng bao nhiêu?`; }
             else if (op === '×') { a = randInt(2, 9); b = randInt(2, 9); answer = a * b; question = `${a} × ${b} bằng bao nhiêu?`; }
             else { b = randInt(2, 9); answer = randInt(1, 9); a = answer * b; question = `${a} : ${b} bằng bao nhiêu?`; }
-        } else {
-            // grade >= 3: 3-digit numbers, multiplication/division tables up to 10
+        } else if (grade === 3) {
+            // grade 3: 3-digit numbers, multiplication/division tables up to 10
             op = ['+', '-', '×', ':'][randInt(0, 3)];
             if (op === '+') { a = randInt(100, 850); b = randInt(1, 999 - a); answer = a + b; question = `${a} + ${b} bằng bao nhiêu?`; }
             else if (op === '-') { a = randInt(100, 999); b = randInt(0, a); answer = a - b; question = `${a} - ${b} bằng bao nhiêu?`; }
             else if (op === '×') { a = randInt(2, 10); b = randInt(2, 10); answer = a * b; question = `${a} × ${b} bằng bao nhiêu?`; }
             else { b = randInt(2, 10); answer = randInt(1, 10); a = answer * b; question = `${a} : ${b} bằng bao nhiêu?`; }
+        } else {
+            // grade >= 4: 4-5 digit numbers, 2-digit x 1-digit multiplication, division with larger numbers
+            op = ['+', '-', '×', ':'][randInt(0, 3)];
+            if (op === '+') { a = randInt(1000, 8500); b = randInt(1, 9999 - a); answer = a + b; question = `${a} + ${b} bằng bao nhiêu?`; }
+            else if (op === '-') { a = randInt(1000, 9999); b = randInt(0, a); answer = a - b; question = `${a} - ${b} bằng bao nhiêu?`; }
+            else if (op === '×') { a = randInt(11, 99); b = randInt(2, 9); answer = a * b; question = `${a} × ${b} bằng bao nhiêu?`; }
+            else { b = randInt(2, 12); answer = randInt(10, 90); a = answer * b; question = `${a} : ${b} bằng bao nhiêu?`; }
         }
-        return { question, answer, distractorValues: numericDistractors(answer, grade >= 3 ? 8 : 5) };
+        return { question, answer, distractorValues: numericDistractors(answer, grade >= 4 ? 15 : (grade === 3 ? 8 : 5)) };
     }
 
     // Dạng 2: so sánh lớn hơn / bé hơn
     function genCompare(grade) {
-        const max = grade <= 1 ? 10 : (grade === 2 ? 99 : 999);
+        const max = grade <= 1 ? 10 : (grade === 2 ? 99 : (grade === 3 ? 999 : 99999));
         let x = randInt(0, max), y = randInt(0, max);
         while (y === x) y = randInt(0, max);
         const askBigger = Math.random() < 0.5;
@@ -402,22 +418,71 @@
             missing = randInt(1, 99 - a);
             c = a + missing;
             question = `${a} + ? = ${c}. Số còn thiếu là số nào?`;
-        } else {
+        } else if (grade === 3) {
             a = randInt(100, 800);
             missing = randInt(1, 999 - a);
             c = a + missing;
             question = `${a} + ? = ${c}. Số còn thiếu là số nào?`;
+        } else {
+            a = randInt(1000, 8000);
+            missing = randInt(1, 9999 - a);
+            c = a + missing;
+            question = `${a} + ? = ${c}. Số còn thiếu là số nào?`;
         }
-        return { question, answer: missing, distractorValues: numericDistractors(missing, grade <= 1 ? 3 : (grade === 2 ? 5 : 8)) };
+        return { question, answer: missing, distractorValues: numericDistractors(missing, grade <= 1 ? 3 : (grade === 2 ? 5 : (grade === 3 ? 8 : 15))) };
     }
 
     // Dạng 5 (Lớp 3+): chu vi hình chữ nhật
     function genPerimeter(grade) {
-        const length = randInt(4, 20);
+        const length = randInt(4, grade >= 4 ? 50 : 20);
         const width = randInt(2, length - 1);
         const answer = (length + width) * 2;
         const question = `Hình chữ nhật có chiều dài ${length}cm, chiều rộng ${width}cm. Chu vi hình đó là bao nhiêu cm?`;
-        return { question, answer, distractorValues: numericDistractors(answer, 6) };
+        return { question, answer, distractorValues: numericDistractors(answer, grade >= 4 ? 10 : 6) };
+    }
+
+    // Dạng 6 (Lớp 4+): diện tích hình chữ nhật / hình vuông
+    function genArea(grade) {
+        const isSquare = Math.random() < 0.5;
+        if (isSquare) {
+            const side = randInt(3, 20);
+            const answer = side * side;
+            const question = `Hình vuông có cạnh ${side}cm. Diện tích hình đó là bao nhiêu cm²?`;
+            return { question, answer, distractorValues: numericDistractors(answer, 12) };
+        } else {
+            const length = randInt(5, 30);
+            const width = randInt(2, length - 1);
+            const answer = length * width;
+            const question = `Hình chữ nhật có chiều dài ${length}cm, chiều rộng ${width}cm. Diện tích hình đó là bao nhiêu cm²?`;
+            return { question, answer, distractorValues: numericDistractors(answer, 12) };
+        }
+    }
+
+    // Dạng 7 (Lớp 4+): so sánh phân số đơn giản (cùng mẫu số)
+    function genFractionCompare(grade) {
+        const denom = randInt(5, 10);
+        let n1 = randInt(1, denom - 1), n2 = randInt(1, denom - 1);
+        while (n2 === n1) n2 = randInt(1, denom - 1);
+        const askBigger = Math.random() < 0.5;
+        const bigger = Math.max(n1, n2), smaller = Math.min(n1, n2);
+        const answerNum = askBigger ? bigger : smaller;
+        const otherNum = askBigger ? smaller : bigger;
+        const question = `Phân số nào ${askBigger ? 'lớn hơn' : 'bé hơn'}: ${n1}/${denom} hay ${n2}/${denom}?`;
+        const answer = `${answerNum}/${denom}`;
+        const usedNums = new Set([answerNum, otherNum]);
+        const distractorNums = [otherNum];
+        let candidate = 1;
+        while (distractorNums.length < 3 && candidate < denom) {
+            if (!usedNums.has(candidate)) { distractorNums.push(candidate); usedNums.add(candidate); }
+            candidate++;
+        }
+        candidate = denom - 1;
+        while (distractorNums.length < 3 && candidate >= 1) {
+            if (!usedNums.has(candidate)) { distractorNums.push(candidate); usedNums.add(candidate); }
+            candidate--;
+        }
+        const distractorValues = distractorNums.map(n => `${n}/${denom}`);
+        return { question, answer, distractorValues };
     }
 
     function generateMathQuestion(grade) {
@@ -425,7 +490,9 @@
             ? [genArithmetic, genArithmetic, genCompare, genNeighbor, genMissingOperand]
             : (grade === 2
                 ? [genArithmetic, genArithmetic, genCompare, genMissingOperand]
-                : [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter]);
+                : (grade === 3
+                    ? [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter]
+                    : [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter, genArea, genFractionCompare]));
         const gen = generators[randInt(0, generators.length - 1)];
         const { question, answer, distractorValues } = gen(grade);
         const { options, correctAnswer } = buildOptions(answer, distractorValues);
