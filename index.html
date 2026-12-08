@@ -183,6 +183,15 @@
             ["science", "khoa học"], ["history", "lịch sử"], ["favorite", "yêu thích nhất"],
             ["busy", "bận rộn"], ["always", "luôn luôn"], ["never", "không bao giờ"],
             ["usually", "thường xuyên"], ["free time", "thời gian rảnh"]
+        ],
+        5: [
+            ["invention", "phát minh"], ["environment", "môi trường"], ["pollution", "ô nhiễm"],
+            ["recycle", "tái chế"], ["continent", "châu lục"], ["ocean", "đại dương"],
+            ["astronaut", "phi hành gia"], ["planet", "hành tinh"], ["ancestor", "tổ tiên"],
+            ["tradition", "truyền thống"], ["celebrate", "ăn mừng"], ["achievement", "thành tích"],
+            ["confident", "tự tin"], ["responsible", "có trách nhiệm"], ["volunteer", "tình nguyện viên"],
+            ["community", "cộng đồng"], ["future", "tương lai"], ["tomorrow", "ngày mai"],
+            ["yesterday", "hôm qua"], ["festival", "lễ hội"]
         ]
     };
 
@@ -485,6 +494,84 @@
         return { question, answer, distractorValues };
     }
 
+    // Dạng 8 (Lớp 5+): cộng/trừ số thập phân (1 chữ số sau dấu phẩy)
+    function decimalDistractors(answerNum, spread) {
+        const distractors = new Set();
+        const answerStr = answerNum.toFixed(1);
+        let guard = 0;
+        while (distractors.size < 3 && guard < 300) {
+            guard++;
+            const deltaTenths = randInt(-spread * 10, spread * 10);
+            if (deltaTenths === 0) continue;
+            const candidate = Math.round(answerNum * 10 + deltaTenths) / 10;
+            if (candidate < 0) continue;
+            const s = candidate.toFixed(1);
+            if (s !== answerStr) distractors.add(s);
+        }
+        let fillerTenths = Math.round(answerNum * 10) + spread * 10 + 2;
+        while (distractors.size < 3) {
+            const candidate = fillerTenths / 10;
+            const s = candidate.toFixed(1);
+            if (s !== answerStr && candidate >= 0) distractors.add(s);
+            fillerTenths++;
+        }
+        return [...distractors];
+    }
+
+    function genDecimalArithmetic(grade) {
+        const op = ['+', '-'][randInt(0, 1)];
+        const a = randInt(10, 200) + randInt(0, 9) / 10;
+        let b, answer, question;
+        if (op === '+') {
+            b = randInt(1, 200) + randInt(0, 9) / 10;
+            answer = Math.round((a + b) * 10) / 10;
+            question = `${a.toFixed(1)} + ${b.toFixed(1)} bằng bao nhiêu?`;
+        } else {
+            b = Math.min(a, randInt(1, 200) + randInt(0, 9) / 10);
+            answer = Math.round((a - b) * 10) / 10;
+            question = `${a.toFixed(1)} - ${b.toFixed(1)} bằng bao nhiêu?`;
+        }
+        return { question, answer: answer.toFixed(1), distractorValues: decimalDistractors(answer, 5) };
+    }
+
+    // Dạng 9 (Lớp 5+): tính tỉ số phần trăm của một số
+    function genPercent(grade) {
+        const percents = [10, 20, 25, 50, 75];
+        const denomMap = { 10: 10, 20: 5, 25: 4, 50: 2, 75: 4 };
+        const percent = percents[randInt(0, percents.length - 1)];
+        const denom = denomMap[percent];
+        const base = denom * randInt(2, 20);
+        const answer = percent / 100 * base;
+        const question = `${percent}% của ${base} là bao nhiêu?`;
+        return { question, answer, distractorValues: numericDistractors(answer, Math.max(5, Math.round(answer * 0.3))) };
+    }
+
+    // Dạng 10 (Lớp 5+): cộng hai phân số cùng mẫu số
+    function genFractionAddSameDenom(grade) {
+        const denom = randInt(5, 12);
+        const n1 = randInt(1, denom - 1);
+        const n2 = randInt(1, denom - 1);
+        const sum = n1 + n2;
+        const question = `${n1}/${denom} + ${n2}/${denom} bằng bao nhiêu?`;
+        const answer = `${sum}/${denom}`;
+        const distractorNums = new Set();
+        let guard = 0;
+        while (distractorNums.size < 3 && guard < 200) {
+            guard++;
+            const delta = randInt(-3, 3);
+            if (delta === 0) continue;
+            const cand = sum + delta;
+            if (cand >= 1 && cand !== sum) distractorNums.add(cand);
+        }
+        let filler = sum + 4;
+        while (distractorNums.size < 3) {
+            if (filler !== sum && filler >= 1) distractorNums.add(filler);
+            filler++;
+        }
+        const distractorValues = [...distractorNums].map(n => `${n}/${denom}`);
+        return { question, answer, distractorValues };
+    }
+
     function generateMathQuestion(grade) {
         const generators = grade <= 1
             ? [genArithmetic, genArithmetic, genCompare, genNeighbor, genMissingOperand]
@@ -492,7 +579,9 @@
                 ? [genArithmetic, genArithmetic, genCompare, genMissingOperand]
                 : (grade === 3
                     ? [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter]
-                    : [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter, genArea, genFractionCompare]));
+                    : (grade === 4
+                        ? [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter, genArea, genFractionCompare]
+                        : [genArithmetic, genArithmetic, genCompare, genMissingOperand, genPerimeter, genArea, genFractionCompare, genDecimalArithmetic, genPercent, genFractionAddSameDenom])));
         const gen = generators[randInt(0, generators.length - 1)];
         const { question, answer, distractorValues } = gen(grade);
         const { options, correctAnswer } = buildOptions(answer, distractorValues);
